@@ -1,6 +1,5 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
+@plugin 'daisyui';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -33,7 +32,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
+  --color-primary: #3b942e;
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -121,9 +120,44 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: "Inter", sans-serif;
   }
   html {
     @apply font-sans;
+  }
+
+  .glow-text {
+    text-shadow: 0 0 30px
+    color-mix(in srgb, var(--color-primary) 50%, transparent);
+  }
+
+  .grid-background {
+    background-image: 
+      linear-gradient(to right, rgba(0,0,0,0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0,0,0,0.05) 1px, transparent 1px);
+      
+    background-size: 80px 70px;
+  }
+
+  .grid-fade {
+    mask-image: radial-gradient(circle at center, black 40%, transparent 95%);
+  }
+
+  .green-text-gradient {
+    /* Gradient applied directly to the text */
+    background: linear-gradient(90deg, #3b942e, #133d04); /* light green → dark green */
+    -webkit-background-clip: text; /* show gradient only on letters */
+    -webkit-text-fill-color: transparent; /* make text transparent so gradient is visible */
+    font-weight: 700; /* optional bold */
+  }
+
+  .glass-emerald {
+    background: rgba(19, 189, 73, 0.298); /* emerald */
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 1.5rem;
   }
 }
