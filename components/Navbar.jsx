@@ -11,7 +11,7 @@ const Navbar = () => {
     const[isNavOpen, setIsNavOpen] = useState(false)
   return (
     <header>
-    <nav className='container mx-auto p-3 flex items-center'>
+    <nav className='container mx-auto p-3 flex items-center w-full'>
         <div className=' w-full flex items-center justify-between'>
             {/* Logo */}
             <a href='#' className='text-3xl font-bold glow-text text-[#133d04] cursor-pointer'>
@@ -33,18 +33,16 @@ const Navbar = () => {
             </div>
 
                 
-            <div className='flex px-1 gap-4'>
+            <div className='flex px-1 gap-3'>
                 {/* Form button */}
+                <button className='btn btn-ghost rounded-2xl'>Log In</button>
                 <button className="btn hover:bg-primary bg-primary border-none rounded-2xl text-white ">Create Form</button>
-
+                
                 {/* Menu Icon */}
                 <button className='md:hidden px-3 cursor-pointer' onClick={() => setIsNavOpen((prev) => (!prev))}>
                 {isNavOpen ? <X size={25}/> : <Menu size={25}/>}
                 </button>
-            </div>
-
-            
-
+            </div>           
         </div>
     </nav>
             {/* Mobile Nav */}
