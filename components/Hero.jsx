@@ -1,5 +1,5 @@
 import { ArrowRight } from "lucide-react";
-
+import Link from "next/link";
 export default function Hero() {
     return (
       <div className="relative min-h-screen grid-background text-black flex flex-col items-center">
@@ -26,9 +26,11 @@ export default function Hero() {
           </p>
   
           <div className="mt-8">
-            <button className="btn hover:bg-primary bg-primary border-none rounded-2xl text-white">
-              Create your form <ArrowRight size={20}/>
-            </button>
+            <Link href={"/signup"}>
+              <button className="btn hover:bg-primary bg-primary border-none rounded-2xl text-white">
+                Create your form <ArrowRight size={20}/>
+              </button>
+            </Link>
           </div>
   
           <p className="text-sm opacity-60 mt-3">
@@ -90,9 +92,12 @@ export default function Hero() {
           </h2>
   
           <div className="mt-6">
-            <button className="btn hover:bg-primary bg-primary border-none rounded-2xl text-white w-50">
-              Get Started
-            </button>
+            
+            <Link href={"/signup"}>
+              <button className="btn hover:bg-primary bg-primary border-none rounded-2xl text-white w-50">
+                Get Started
+              </button>
+            </Link>
           </div>
         </section>
   

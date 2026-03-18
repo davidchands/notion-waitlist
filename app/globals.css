@@ -163,4 +163,11 @@
     border: 1px solid rgba(255, 255, 255, 0.2);
     border-radius: 1.5rem;
   }
+
+  .animated-border{
+    background-color: color-mix(in srgb, #26c4b8 15%, transparent);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 0 20px color-mix(in srgb, #26c4b8 20%, transparent);
+  }
+
 }
