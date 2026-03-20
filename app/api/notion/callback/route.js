@@ -1,0 +1,176 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function jsonError(message, status = 400, extra = {}) {
+  return NextResponse.json({ error: message, ...extra }, { status });
+}
+
+export async function GET(request) {
+  const url = new URL(request.url);
+
+  try {
+    // 1) Extract code from Notion redirect.
+    const code = url.searchParams.get("code");
+    if (!code) {
+      console.error("[notion-callback] Missing code", {
+        query: Object.fromEntries(url.searchParams.entries()),
+      });
+      return jsonError("Missing OAuth code", 400);
+    }
+
+    // 1b) Validate state (CSRF protection).
+    const returnedState = url.searchParams.get("state");
+    const expectedState = request.cookies.get("notion_oauth_state")?.value;
+    if (!returnedState || !expectedState || returnedState !== expectedState) {
+      console.error("[notion-callback] Invalid state", {
+        returnedState,
+        hasExpectedState: !!expectedState,
+      });
+      return jsonError("Invalid OAuth state", 400);
+    }
+
+    const clientId = process.env.NOTION_CLIENT_ID;
+    const clientSecret = process.env.NOTION_CLIENT_SECRET;
+    const origin = url.origin;
+
+    if (!clientId || !clientSecret) {
+      console.error("[notion-callback] Missing env vars", {
+        hasClientId: !!clientId,
+        hasClientSecret: !!clientSecret,
+      });
+      return jsonError("Server misconfigured for Notion OAuth", 500);
+    }
+
+    const redirectUri = `${origin}/api/notion/callback`;
+
+    // 2) Exchange code for access token (server-side only).
+    const basic = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12_000);
+    const tokenRes = await fetch("https://api.notion.com/v1/oauth/token", {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${basic}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: redirectUri,
+      }),
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timeout));
+
+    const tokenJson = await tokenRes.json().catch(() => null);
+    if (!tokenRes.ok) {
+      console.error("[notion-callback] Token exchange failed", {
+        status: tokenRes.status,
+        body: tokenJson,
+      });
+      return jsonError("Notion token exchange failed", 502, {
+        details: tokenJson,
+      });
+    }
+
+    // 3) Extract token + workspace id (if present in response).
+    const accessToken = tokenJson?.access_token;
+    const workspaceId =
+      tokenJson?.workspace_id ?? tokenJson?.workspace?.id ?? null;
+
+    if (!accessToken) {
+      console.error("[notion-callback] Missing access_token", tokenJson);
+      return jsonError("Notion did not return an access token", 502);
+    }
+
+    // 4) Get current Supabase user.
+    const supabase = await createClient();
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError) {
+      console.error("[notion-callback] Supabase getUser failed", userError);
+      return jsonError("Not authenticated", 401);
+    }
+    const userId = userData?.user?.id;
+    if (!userId) return jsonError("Not authenticated", 401);
+
+    // 5) Attempt to determine the connected database.
+    // Notion OAuth does not directly return database_id; instead we infer it by listing
+    // accessible databases. If exactly one database is accessible, we treat it as the
+    // selected one and store its database_id.
+    const notionVersion = "2022-06-28";
+    const searchRes = await fetch("https://api.notion.com/v1/search", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Notion-Version": notionVersion,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        filter: { property: "object", value: "database" },
+        page_size: 20,
+      }),
+    });
+
+    const searchJson = await searchRes.json().catch(() => null);
+    let databaseId = null;
+    let notionError = null;
+
+    if (!searchRes.ok) {
+      console.error("[notion-callback] Failed listing databases", {
+        status: searchRes.status,
+        body: searchJson,
+      });
+      notionError = "Please select a database to continue";
+    } else {
+      const results = Array.isArray(searchJson?.results) ? searchJson.results : [];
+      const databases = results.filter((r) => r.object === "database");
+      if (databases.length === 1) {
+        databaseId = databases[0]?.id ?? null;
+      } else {
+        notionError = "Please select a database to continue";
+      }
+    }
+
+    // 6) Upsert integration (one token per user).
+    const { error: upsertError } = await supabase
+      .from("integrations")
+      .upsert(
+        {
+          user_id: userId,
+          provider: "notion",
+          access_token: accessToken,
+          workspace_id: workspaceId,
+          database_id: databaseId,
+        },
+        {
+          onConflict: "user_id,provider",
+        },
+      );
+
+    if (upsertError) {
+      console.error("[notion-callback] Failed saving integration", upsertError);
+      return jsonError("Failed saving Notion token", 500);
+    }
+
+    // 7) Redirect back to workspace.
+    const redirectUrl = notionError
+      ? new URL(`/workspace?notion_error=${encodeURIComponent(notionError)}`, url.origin)
+      : new URL("/workspace", url.origin);
+
+    const res = NextResponse.redirect(redirectUrl);
+    res.cookies.set("notion_oauth_state", "", {
+      httpOnly: true,
+      secure: origin.startsWith("https://"),
+      sameSite: "lax",
+      path: "/",
+      maxAge: 0,
+    });
+    return res;
+  } catch (err) {
+    console.error("[notion-callback] Unexpected error", err);
+    return jsonError("Unexpected error completing Notion OAuth", 500);
+  }
+}
+

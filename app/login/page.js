@@ -1,6 +1,7 @@
 'use client'
 import {useState} from 'react'
 import { Button } from "@/components/ui/button"
+import { Eye, EyeOff } from "lucide-react"
 import {
   Card,
   CardContent,
@@ -20,6 +21,9 @@ const page = () => {
     const [email, setEmail] = useState("")
     const [error, setError] = useState("")
     const [loading, setLoading] = useState(false)
+    const [resetAlert, setResetAlert] = useState("")
+    const [showPassword, setShowPassword] = useState(false)
+
     const supabase = createClient()
     const router = useRouter()
     
@@ -38,6 +42,8 @@ const page = () => {
           })
 
           if (signInError) throw signInError
+          setEmail("")
+          setPassword("")
           router.push("/workspace")
         } catch (err) {
           setError(err?.message ?? "Login failed. Please try again.")
@@ -45,6 +51,28 @@ const page = () => {
           setLoading(false)
         }
     }
+
+    async function handleGoogleAuth(){
+        try {
+          if (loading) return
+          setError("")
+          setLoading(true)
+
+          const { error: oauthError } = await supabase.auth.signInWithOAuth({
+            provider: "google",
+            options: {
+              redirectTo: `${window.location.origin}/auth/callback?next=/workspace`,
+            },
+          })
+
+          if (oauthError) throw oauthError
+        } catch (err) {
+          setError(err?.message ?? "Google sign-in failed. Please try again.")
+        } finally {
+          setLoading(false)
+        }
+    }
+
 
   return (
     <div className='bg-gray-100 relative w-full min-h-screen px-5 flex items-center justify-center'>
@@ -82,18 +110,29 @@ const page = () => {
                 <Label htmlFor="password">Password</Label>
                 <a
                   href="#"
-                  className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
+                  className="ml-auto inline-block text-sm underline-offset-4 hover:underline text-primary"
                 >
                   Forgot your password?
                 </a>
               </div>
-              <Input 
-                id="password" 
-                type="password" 
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-               />
+              <div className="relative">
+                <Input 
+                  id="password" 
+                  type={showPassword ? "text" : "password"} 
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-gray-700"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
             </div>
           </div>
         </form>
@@ -105,7 +144,13 @@ const page = () => {
           className="w-full cursor-pointer"
           disabled={loading}
         >
-          {loading ? <Spinner size={23}/> : "Log in"}
+          {loading ? 
+          <>
+            <Spinner size={23}/>
+            Logging in 
+          </>
+          : 
+          "Log in"}
         </Button>
         <div className='flex justify-between items-center gap-3 py-3'>
             <hr className='w-30 '></hr>
@@ -113,7 +158,13 @@ const page = () => {
             <hr className='w-30'></hr>
         </div>
         
-        <Button variant="outline" className="w-full cursor-pointer ">
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full cursor-pointer"
+          onClick={handleGoogleAuth}
+          disabled={loading}
+        >
           Log in with Google
         </Button>
       </CardFooter>
