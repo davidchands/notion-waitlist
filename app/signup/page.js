@@ -150,7 +150,7 @@ const page = () => {
           {loading ? <><Spinner size={23}/> Signing up</>  : 'Sign up'}
         </Button>
         <div className='flex justify-between items-center gap-3 py-3'>
-            <hr className='w-30 '></hr>
+            <hr className='w-30'></hr>
             <p className='text-gray-400'>Or</p>
             <hr className='w-30'></hr>
         </div>

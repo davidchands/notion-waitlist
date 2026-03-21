@@ -25,7 +25,7 @@ export default function LogoUpload({ onUpload }) {
 
   return preview ? (
     <div className="text-center">
-      <img src={preview} alt="Logo preview" className="mx-auto h-20" />
+      <img src={preview} alt="Logo preview" className="mx-auto h-40" />
     </div>
   ) : (
     <div

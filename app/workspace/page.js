@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import ConnectNotion from "@/components/ConnectNotion";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import LogoUpload from "@/components/LogoUpload";
+import { ArrowBigRight } from "lucide-react";
 
 function mapPropertyToInputType(property) {
   const type = property?.type;
@@ -26,7 +25,6 @@ function mapPropertyToInputType(property) {
 }
 
 function formatLabel(name) {
-  // Turn snake_case / kebab-case into a nicer label.
   return name.replace(/[_-]+/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
 }
 
@@ -42,10 +40,14 @@ export default function WorkspacePage() {
   const [appName, setAppName] = useState("");
   const [headline, setHeadline] = useState("");
 
+  const appNameRef = useRef(null);
+  const headlineRef = useRef(null);
+
   const handleLogoUpload = (file) => {
-    const previewUrl = URL.createObjectURL(file)
-    setLogo(previewUrl)
-  }
+    const previewUrl = URL.createObjectURL(file);
+    setLogo(previewUrl);
+  };
+
   useEffect(() => {
     let isMounted = true;
 
@@ -93,7 +95,7 @@ export default function WorkspacePage() {
 
   return (
     <div className="bg-gray-100 min-h-screen flex items-center justify-center px-4">
-      <Card className="w-full max-w-3xl p-8 space-y-6">
+      <Card className="w-full max-w-lg p-8 space-y-6">
         {loading && !dbInfo && (
           <div className="text-sm text-gray-600">Loading…</div>
         )}
@@ -111,61 +113,58 @@ export default function WorkspacePage() {
 
         {!loading && dbInfo && (
           <div className="space-y-6">
-            <div className="space-y-2 text-center">
-              <LogoUpload onUpload={handleLogoUpload}/>
-                <div className="space-y-1">
-                  <Label htmlFor="appName">App / Project name</Label>
-                  <Input
-                    id="appName"
-                    placeholder="Payroll Schedule App"
-                    value={appName}
-                    onChange={(e) => setAppName(e.target.value)}
-                  />
-  </div>
-  <h1 className="text-2xl font-semibold mt-7">
-                Join the waitlist for our
-  </h1>
-  <p className="text-primary font-semibold">
-    {appName || "Your Product Name"}
-  </p>
+            {/* Top section: Logo + editable App Name + Headline */}
+            <div className="flex flex-col items-center space-y-4">
+              <LogoUpload onUpload={handleLogoUpload} />
+
+              {/* App Name */}
+              <div className="flex items-center justify-between gap-4 ">
+                <hr className="w-25 "></hr>
+              <div
+                ref={appNameRef}
+                contentEditable
+                suppressContentEditableWarning
+                onBlur={(e) => setAppName(e.currentTarget.textContent)}
+                className="text-lg py-2 font-semibold focus:outline-none text-center text-[#939492]"
+              >
+                {!appName ? "Your Product Name" : appName}
+              </div>
+                <hr className="w-25"></hr>
+              </div>
+              {/* Headline */}
+              <div
+                ref={headlineRef}
+                contentEditable
+                suppressContentEditableWarning
+                onBlur={(e) => setHeadline(e.currentTarget.textContent)}
+                className="text-xl text-gray-700 p-3 font-bold text-center leading-8 mb-3"
+              >
+                {!headline
+                  ? "Join the waitlist for our Product"
+                  : headline}
+              </div>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-3">
-              <div className="md:col-span-1 space-y-3">
-                <div className="space-y-1">
-                  <Label htmlFor="headline">Headline</Label>
-                  <Input
-                    id="headline"
-                    placeholder="Join the waitlist for our next-gen product"
-                    value={headline}
-                    onChange={(e) => setHeadline(e.target.value)}
+            {/* Form fields stacked top-to-bottom */}
+            <div className="flex flex-col space-y-4">
+              {notionFields.map((field) => (
+                <div key={field.name} className="flex flex-col">
+                  <input
+                    id={field.name}
+                    type={field.type}
+                    placeholder={formatLabel(field.name)}
+                    className="w-full px-3 py-2 border rounded-md bg-black/5 focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </div>
-              </div>
+              ))}
 
-              <div className="md:col-span-2 space-y-4">
-                <div className="space-y-3">
-                  {notionFields.map((field) => (
-                    <div key={field.name} className="space-y-1">
-                      <Label htmlFor={field.name}>{formatLabel(field.name)}</Label>
-                      <Input
-                        id={field.name}
-                        type={field.type}
-                        placeholder={formatLabel(field.name)}
-                        className="bg-black/5"
-                      />
-                    </div>
-                  ))}
-                </div>
+              <Button className="w-full mt-2 cursor-pointer font-bold hover:bg-[#53b830] gap-2" type="button">
+                Join the waitlist <ArrowBigRight/>
+              </Button>
 
-                <Button className="w-full mt-4" type="button">
-                  Join the waitlist
-                </Button>
-
-                <p className="text-xs uppercase tracking-wide text-gray-400 text-center mt-5">
+              <p className="text-xs uppercase tracking-wide text-gray-400 text-center mt-5">
                 Powered by Waitlist Form
-                </p>
-              </div>
+              </p>
             </div>
           </div>
         )}
@@ -173,4 +172,3 @@ export default function WorkspacePage() {
     </div>
   );
 }
-
