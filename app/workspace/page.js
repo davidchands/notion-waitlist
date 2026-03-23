@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import ConnectNotion from "@/components/ConnectNotion";
 import { Card } from "@/components/ui/card";
@@ -28,7 +28,8 @@ function formatLabel(name) {
   return name.replace(/[_-]+/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
 }
 
-export default function WorkspacePage() {
+export const dynamic = "force-dynamic" 
+function WorkspacePageInner() {
   const searchParams = useSearchParams();
   const notionErrorParam = searchParams.get("notion_error");
 
@@ -39,6 +40,10 @@ export default function WorkspacePage() {
   const [logo, setLogo] = useState("");
   const [appName, setAppName] = useState("");
   const [headline, setHeadline] = useState("");
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState("");
+  const [publishUrl, setPublishUrl] = useState("");
+  const [copied, setCopied] = useState(false);
 
   const appNameRef = useRef(null);
   const headlineRef = useRef(null);
@@ -47,6 +52,35 @@ export default function WorkspacePage() {
     const previewUrl = URL.createObjectURL(file);
     setLogo(previewUrl);
   };
+
+  async function handlePublish() {
+    try {
+      setPublishError("");
+      if (publishing) return;
+      setPublishing(true);
+
+      const res = await fetch("/api/forms/publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: appName || "Your Product Name",
+          description: headline || "Join the waitlist for our Product",
+        }),
+      });
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.error ?? "Failed to publish form");
+      }
+
+      setPublishUrl(json?.url ?? "");
+      setCopied(false);
+    } catch (e) {
+      setPublishError(e?.message ?? "Failed to publish form");
+    } finally {
+      setPublishing(false);
+    }
+  }
 
   useEffect(() => {
     let isMounted = true;
@@ -94,7 +128,68 @@ export default function WorkspacePage() {
   }, [dbInfo]);
 
   return (
-    <div className="bg-gray-100 min-h-screen flex items-center justify-center px-4">
+    <div className="bg-gray-100 min-h-screen flex flex-col items-center justify-center px-4">
+      {!loading && dbInfo && (
+        <div className="w-full max-w-lg space-y-4 mb-6">
+          {publishError && (
+            <div className="rounded-md bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+              {publishError}
+            </div>
+          )}
+
+          <Button
+            className="w-full cursor-pointer font-bold hover:bg-[#53b830] gap-2"
+            type="button"
+            disabled={publishing}
+            onClick={handlePublish}
+          >
+            {publishing ? "Publishing..." : "Publish & Share Link"} <ArrowBigRight />
+          </Button>
+
+          {publishUrl && (
+            <div className="space-y-2">
+              <div className="text-xs text-gray-500 text-center">
+                Share link:{" "}
+                <a
+                  href={publishUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline underline-offset-2"
+                >
+                  {publishUrl}
+                </a>
+              </div>
+
+              <Button
+                className="w-full cursor-pointer font-bold"
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(publishUrl);
+                    setCopied(true);
+                  } catch {
+                    setPublishError("Could not copy link. Please copy it manually.");
+                  }
+                }}
+              >
+                {copied ? "Copied!" : "Copy to clipboard"}
+              </Button>
+
+              <Button
+                className="w-full cursor-pointer font-bold hover:bg-[#53b830] gap-2"
+                type="button"
+                onClick={() => {
+                  if (!publishUrl) return;
+                  window.open(publishUrl, "_blank", "noopener,noreferrer");
+                }}
+              >
+                Open share link <ArrowBigRight />
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
       <Card className="w-full max-w-lg p-8 space-y-6">
         {loading && !dbInfo && (
           <div className="text-sm text-gray-600">Loading…</div>
@@ -158,8 +253,19 @@ export default function WorkspacePage() {
                 </div>
               ))}
 
-              <Button className="w-full mt-2 cursor-pointer font-bold hover:bg-[#53b830] gap-2" type="button">
-                Join the waitlist <ArrowBigRight/>
+              <Button
+                className="w-full cursor-pointer font-bold hover:bg-[#53b830] gap-2"
+                type="button"
+                disabled={!publishUrl}
+                onClick={() => {
+                  if (!publishUrl) {
+                    setPublishError("Publish your form first.");
+                    return;
+                  }
+                  window.open(publishUrl, "_blank", "noopener,noreferrer");
+                }}
+              >
+                Join the waitlist <ArrowBigRight />
               </Button>
 
               <p className="text-xs uppercase tracking-wide text-gray-400 text-center mt-5">
@@ -170,5 +276,13 @@ export default function WorkspacePage() {
         )}
       </Card>
     </div>
+  );
+}
+
+export default function WorkspacePage() {
+  return (
+    <Suspense fallback={<div className="text-sm text-gray-600">Loading…</div>}>
+      <WorkspacePageInner />
+    </Suspense>
   );
 }
