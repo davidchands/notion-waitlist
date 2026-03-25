@@ -92,7 +92,7 @@ function WorkspacePageInner() {
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
           if (isMounted) {
-            setError(json?.error ?? "Unable to load connected database.");
+            setError(json?.error ?? "Unable to load connected database, try again later.");
             setDbInfo(null);
           }
           return;
