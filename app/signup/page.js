@@ -41,7 +41,7 @@ const SignupPage = () => {
           email,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=/workspace`,
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=/workspace/connect`,
           },
         })
 
@@ -66,7 +66,7 @@ const SignupPage = () => {
         const { error: oauthError } = await supabase.auth.signInWithOAuth({
           provider: "google",
           options: {
-            redirectTo: `${window.location.origin}/auth/callback?next=/workspace`,
+            redirectTo: `${window.location.origin}/auth/callback?next=/workspace/connect`,
           },
         })
 

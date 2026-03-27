@@ -13,6 +13,7 @@ const Navbar = () => {
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [notionReady, setNotionReady] = useState(null);
   const router = useRouter();
   const pathname = usePathname();
   const supabase = useMemo(() => createClient(), []);
@@ -33,6 +34,28 @@ const Navbar = () => {
       mounted = false;
     };
   }, [supabase]);
+
+  useEffect(() => {
+    if (!user) {
+      setNotionReady(null);
+      return;
+    }
+    let mounted = true;
+    async function checkNotion() {
+      setNotionReady(null);
+      try {
+        const res = await fetch("/api/notion/database");
+        if (!mounted) return;
+        setNotionReady(res.ok);
+      } catch {
+        if (mounted) setNotionReady(false);
+      }
+    }
+    checkNotion();
+    return () => {
+      mounted = false;
+    };
+  }, [user]);
 
   async function handleLogout() {
     await supabase.auth.signOut();
@@ -80,6 +103,22 @@ const Navbar = () => {
                 {link.label}
               </a>
             ))}
+            {!loading && user && notionReady === true && (
+              <Link
+                href="/workspace"
+                className="text-gray-500 px-6 hover:text-gray-800 font-medium"
+              >
+                Create form
+              </Link>
+            )}
+            {!loading && user && notionReady === false && (
+              <Link
+                href="/workspace/connect"
+                className="text-gray-500 px-6 hover:text-gray-800 font-medium"
+              >
+                Connect Notion
+              </Link>
+            )}
           </div>
 
           <div className="flex px-1 gap-3">
@@ -149,6 +188,24 @@ const Navbar = () => {
                 {link.label}
               </a>
             ))}
+            {user && notionReady === true && (
+              <Link
+                href="/workspace"
+                onClick={() => setIsNavOpen(false)}
+                className="text-gray-500 px-10 text-lg hover:text-gray-800 font-medium"
+              >
+                Create form
+              </Link>
+            )}
+            {user && notionReady === false && (
+              <Link
+                href="/workspace/connect"
+                onClick={() => setIsNavOpen(false)}
+                className="text-gray-500 px-10 text-lg hover:text-gray-800 font-medium"
+              >
+                Connect Notion
+              </Link>
+            )}
           </div>
         </div>
       )}
