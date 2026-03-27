@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Menu, X } from "lucide-react";
+import { FileSpreadsheet, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -64,9 +64,9 @@ const Navbar = () => {
           {/* Logo */}
           <Link
             href="/"
-            className="text-3xl font-bold glow-text text-[#133d04] cursor-pointer"
+            className="text-3xl font-bold glow-text text-[#133d04] cursor-pointer flex gap-3 items-center px-5"
           >
-            WaitlistForm
+            <FileSpreadsheet size={28}/> <span className="hidden lg:block">WaitlistForm</span>
           </Link>
 
           {/* Desktop Nav */}

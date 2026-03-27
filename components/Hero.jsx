@@ -67,7 +67,7 @@ export default function Hero() {
               <div className="card-body">
                 <h3 className="font-semibold text-lg">3. Customize Your Form</h3>
                 <p className="opacity-70 mt-2">
-                    Input your logo, headline and CTA (Call To Action).
+                    Input your logo, product name and headline.
                 </p>
               </div>
             </div>
