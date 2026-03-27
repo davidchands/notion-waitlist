@@ -15,6 +15,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { createClient } from '@/lib/supabase/client'
+import { getSiteUrl } from '@/lib/siteUrl'
 import { useRouter } from 'next/navigation'
 
 const SignupPage = () => {
@@ -41,7 +42,7 @@ const SignupPage = () => {
           email,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=/workspace/connect`,
+            emailRedirectTo: `${getSiteUrl()}/auth/callback?next=/workspace/connect`,
           },
         })
 
@@ -66,7 +67,7 @@ const SignupPage = () => {
         const { error: oauthError } = await supabase.auth.signInWithOAuth({
           provider: "google",
           options: {
-            redirectTo: `${window.location.origin}/auth/callback?next=/workspace/connect`,
+            redirectTo: `${getSiteUrl()}/auth/callback?next=/workspace/connect`,
           },
         })
 

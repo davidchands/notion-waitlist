@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
 import { createClient } from "@/lib/supabase/client"
+import { getSiteUrl } from "@/lib/siteUrl"
 import { useRouter } from "next/navigation"
 
 const LoginPage = () => {
@@ -61,7 +62,7 @@ const LoginPage = () => {
           const { error: oauthError } = await supabase.auth.signInWithOAuth({
             provider: "google",
             options: {
-              redirectTo: `${window.location.origin}/auth/callback?next=/workspace`,
+              redirectTo: `${getSiteUrl()}/auth/callback?next=/workspace`,
             },
           })
 
