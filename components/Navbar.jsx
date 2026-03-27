@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 const navlinks = [
   { href: "#features", label: "Features" },
@@ -14,6 +14,7 @@ const Navbar = () => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  const pathname = usePathname();
   const supabase = useMemo(() => createClient(), []);
 
   useEffect(() => {
@@ -53,18 +54,20 @@ const Navbar = () => {
     "Account";
 
   const accountInitial = (accountName?.charAt(0) || "U").toUpperCase();
+  const shouldHideNavbar = pathname?.startsWith("/w/");
+  if (shouldHideNavbar) return null;
 
   return (
     <header>
       <nav className="container mx-auto p-3 flex items-center w-full">
         <div className=" w-full flex items-center justify-between">
           {/* Logo */}
-          <a
+          <Link
             href="/"
             className="text-3xl font-bold glow-text text-[#133d04] cursor-pointer"
           >
             WaitlistForm
-          </a>
+          </Link>
 
           {/* Desktop Nav */}
           <div className="hidden md:flex items-center">

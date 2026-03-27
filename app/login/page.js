@@ -16,7 +16,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
 
-const page = () => {
+const LoginPage = () => {
     const [password, setPassword] = useState("")
     const [email, setEmail] = useState("")
     const [error, setError] = useState("")
@@ -167,4 +167,4 @@ const page = () => {
   )
 }
 
-export default page
+export default LoginPage

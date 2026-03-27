@@ -34,7 +34,7 @@ export default function Hero() {
           </div>
   
           <p className="text-sm opacity-60 mt-3">
-            It's completely free for now!
+            It&apos;s completely free for now!
           </p>
         </section>
   

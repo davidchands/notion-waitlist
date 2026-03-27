@@ -4,10 +4,16 @@ create table if not exists public.forms (
   user_id uuid not null references auth.users(id) on delete cascade,
   title text not null,
   description text,
+  database_id text,
+  form_config jsonb not null default '{}'::jsonb,
   is_published boolean not null default false,
   slug text unique,
   created_at timestamptz not null default now()
 );
+
+-- Backfill columns for existing tables.
+alter table public.forms add column if not exists database_id text;
+alter table public.forms add column if not exists form_config jsonb not null default '{}'::jsonb;
 
 -- Grants: allow public reads/writes at the Postgres privilege level.
 -- (RLS policies still apply; these grants just ensure permissions exist.)

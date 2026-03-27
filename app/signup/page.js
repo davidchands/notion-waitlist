@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label"
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 
-const page = () => {
+const SignupPage = () => {
     const [password, setPassword] = useState("")
     const [email, setEmail] = useState("")
     const [error, setError] = useState("")
@@ -176,4 +176,4 @@ const page = () => {
   )
 }
 
-export default page
+export default SignupPage

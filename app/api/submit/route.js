@@ -17,14 +17,10 @@ export async function POST(request) {
   try {
     const body = await request.json().catch(() => ({}));
     const formId = body?.formId;
-    const email = normalizeEmail(body?.email);
+    const values = body?.values && typeof body.values === "object" ? body.values : {};
 
     if (!formId) {
       return NextResponse.json({ error: "Missing formId" }, { status: 400 });
-    }
-
-    if (!email || !isValidEmail(email)) {
-      return NextResponse.json({ error: "Invalid email" }, { status: 400 });
     }
 
     const supabase = await createClient();
@@ -32,7 +28,7 @@ export async function POST(request) {
     // Ensure the form exists and is published.
     const { data: form, error: formErr } = await supabase
       .from("forms")
-      .select("id, is_published, user_id")
+      .select("id, is_published, user_id, database_id, form_config")
       .eq("id", formId)
       .maybeSingle();
 
@@ -45,40 +41,18 @@ export async function POST(request) {
       return NextResponse.json({ error: "Form not found" }, { status: 404 });
     }
 
-    // 1) Insert submission first to enforce (form_id, email) uniqueness
-    // (avoids needing select permissions under RLS).
-    const { data: inserted, error: insertErr } = await supabase
-      .from("submissions")
-      .insert({
-        form_id: formId,
-        email,
-      })
-      .select("id")
-      .maybeSingle();
+    let configuredFields = Array.isArray(form?.form_config?.fields)
+      ? form.form_config.fields
+      : [];
 
-    if (insertErr) {
-      const msg = String(insertErr?.message ?? "").toLowerCase();
-      const looksLikeUniqueViolation =
-        msg.includes("unique") || msg.includes("duplicate");
-
-      if (looksLikeUniqueViolation) {
-        return NextResponse.json(
-          { ok: true, alreadySubscribed: true },
-          { status: 200 },
-        );
-      }
-
-      console.error("[submit] insert failed", insertErr);
-      return NextResponse.json({ error: "Failed to submit" }, { status: 500 });
-    }
-
-    // 2) Create the Notion page in the creator's connected database.
+    // 1) Load Notion integration for this form.
     const notionVersion = "2022-06-28";
-    const { data: integration, error: integrationErr } = await supabase
+    let { data: integration, error: integrationErr } = await supabase
       .from("integrations")
       .select("access_token, database_id")
       .eq("user_id", form.user_id)
       .eq("provider", "notion")
+      .eq("database_id", form.database_id)
       .maybeSingle();
 
     if (integrationErr) {
@@ -90,50 +64,96 @@ export async function POST(request) {
     }
 
     if (!integration?.access_token || !integration?.database_id) {
+      // Backward compatibility: older published forms may not have `database_id` saved.
+      const fallback = await supabase
+        .from("integrations")
+        .select("access_token, database_id")
+        .eq("user_id", form.user_id)
+        .eq("provider", "notion")
+        .maybeSingle();
+      integration = fallback.data ?? null;
+    }
+    if (!integration?.access_token || !integration?.database_id) {
       return NextResponse.json(
         { error: "Notion not connected for this form" },
         { status: 400 },
       );
     }
 
-    const notionDbRes = await fetch(
-      `https://api.notion.com/v1/databases/${integration.database_id}`,
-      {
-        headers: {
-          Authorization: `Bearer ${integration.access_token}`,
-          "Notion-Version": notionVersion,
-        },
-      },
-    );
-
-    const notionDbJson = await notionDbRes.json().catch(() => null);
-    if (!notionDbRes.ok || !notionDbJson?.properties) {
-      console.error("[submit] failed to fetch notion db", {
-        status: notionDbRes.status,
-        body: notionDbJson,
-      });
+    if (configuredFields.length === 0) {
       return NextResponse.json(
-        { error: "Failed to load Notion form fields", details: notionDbJson },
-        { status: 502 },
-      );
-    }
-
-    const properties = notionDbJson.properties;
-    const propertyEntries = Object.entries(properties);
-
-    const titleProp = propertyEntries.find(([, p]) => p?.type === "title");
-    const emailProp = propertyEntries.find(([, p]) => p?.type === "email");
-
-    if (!titleProp || !emailProp) {
-      return NextResponse.json(
-        { error: "Notion database must have a Title and Email property" },
+        { error: "Form fields missing. Please republish the form and try again." },
         { status: 400 },
       );
     }
 
-    const [titlePropName] = titleProp;
-    const [emailPropName] = emailProp;
+    const emailField = configuredFields.find((f) => f?.notionType === "email");
+    if (!emailField?.name) {
+      return NextResponse.json(
+        { error: "Form config missing email field" },
+        { status: 400 },
+      );
+    }
 
+    const email = normalizeEmail(values?.[emailField.name]);
+    if (!email || !isValidEmail(email)) {
+      return NextResponse.json({ error: "Invalid email" }, { status: 400 });
+    }
+
+    const notionProperties = {};
+
+    for (const field of configuredFields) {
+      const name = field?.name;
+      const notionType = field?.notionType;
+      if (!name || !notionType) continue;
+
+      const rawVal = values?.[name];
+      const value = rawVal == null ? "" : String(rawVal).trim();
+      const required = Boolean(field?.required);
+
+      if (required && !value) {
+        return NextResponse.json(
+          { error: `Missing required field: ${field.placeholder || name}` },
+          { status: 400 },
+        );
+      }
+      if (!value) continue;
+
+      if (notionType === "email") {
+        notionProperties[name] = { email: normalizeEmail(value) };
+      } else if (notionType === "url") {
+        notionProperties[name] = { url: value };
+      } else if (notionType === "phone_number") {
+        notionProperties[name] = { phone_number: value };
+      } else if (notionType === "number") {
+        const num = Number(value);
+        if (!Number.isFinite(num)) {
+          return NextResponse.json(
+            { error: `Invalid number for field: ${field.placeholder || name}` },
+            { status: 400 },
+          );
+        }
+        notionProperties[name] = { number: num };
+      } else if (notionType === "title") {
+        notionProperties[name] = {
+          title: [{ type: "text", text: { content: value } }],
+        };
+      } else if (notionType === "rich_text") {
+        notionProperties[name] = {
+          rich_text: [{ type: "text", text: { content: value } }],
+        };
+      }
+    }
+
+    if (Object.keys(notionProperties).length === 0) {
+      return NextResponse.json(
+        { error: "No valid values submitted" },
+        { status: 400 },
+      );
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 9000);
     const createRes = await fetch("https://api.notion.com/v1/pages", {
       method: "POST",
       headers: {
@@ -143,16 +163,10 @@ export async function POST(request) {
       },
       body: JSON.stringify({
         parent: { database_id: integration.database_id },
-        properties: {
-          [titlePropName]: {
-            title: [{ type: "text", text: { content: email } }],
-          },
-          [emailPropName]: {
-            email,
-          },
-        },
+        properties: notionProperties,
       }),
-    });
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timeout));
 
     const createJson = await createRes.json().catch(() => null);
     if (!createRes.ok) {
@@ -164,6 +178,21 @@ export async function POST(request) {
         { error: "Failed to submit to Notion", details: createJson },
         { status: 502 },
       );
+    }
+
+    // 2) Record successful submission locally after Notion succeeds.
+    const { error: insertErr } = await supabase.from("submissions").insert({
+      form_id: formId,
+      email,
+    });
+
+    if (insertErr) {
+      const msg = String(insertErr?.message ?? "").toLowerCase();
+      const looksLikeUniqueViolation = msg.includes("unique") || msg.includes("duplicate");
+
+      if (!looksLikeUniqueViolation) {
+        console.error("[submit] submission insert failed after notion success", insertErr);
+      }
     }
 
     return NextResponse.json({ ok: true, pageId: createJson?.id }, { status: 200 });

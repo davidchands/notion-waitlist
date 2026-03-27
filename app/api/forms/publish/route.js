@@ -11,6 +11,9 @@ export async function POST(request) {
     const body = await request.json().catch(() => ({}));
     const title = (body?.title ?? "").trim();
     const description = (body?.description ?? "").trim();
+    const logoUrl = body?.logoUrl ?? "";
+    const ctaLabel = (body?.ctaLabel ?? "Join the waitlist").trim();
+    const fields = Array.isArray(body?.fields) ? body.fields : [];
 
     const supabase = await createClient();
     const { data: userData } = await supabase.auth.getUser();
@@ -24,44 +27,26 @@ export async function POST(request) {
       return NextResponse.json({ error: "Form title is required" }, { status: 400 });
     }
 
-    // 1) If the user already has a published form, don't regenerate slug.
-    const { data: publishedForms, error: publishedErr } = await supabase
-      .from("forms")
-      .select("id, slug")
+    // Load connected Notion integration so this published form remains tied to one DB.
+    const { data: integration, error: integrationErr } = await supabase
+      .from("integrations")
+      .select("database_id")
       .eq("user_id", userId)
-      .eq("is_published", true)
-      .order("created_at", { ascending: false })
-      .limit(1);
+      .eq("provider", "notion")
+      .maybeSingle();
 
-    if (publishedErr) {
-      console.error("[forms/publish] published lookup failed", publishedErr);
+    if (integrationErr) {
+      console.error("[forms/publish] integration lookup failed", integrationErr);
+      return NextResponse.json({ error: "Failed to load integration" }, { status: 500 });
+    }
+    if (!integration?.database_id) {
       return NextResponse.json(
-        { error: "Failed to load published form" },
-        { status: 500 },
+        { error: "Please connect Notion database first" },
+        { status: 400 },
       );
     }
 
-    const existingPublished = publishedForms?.[0];
-    if (existingPublished?.slug) {
-      // Keep behavior simple: update title/description, but reuse slug.
-      await supabase
-        .from("forms")
-        .update({ title, description })
-        .eq("id", existingPublished.id);
-
-      const url = `${origin}/w/${encodeURIComponent(existingPublished.slug)}`;
-      return NextResponse.json(
-        {
-          url,
-          slug: existingPublished.slug,
-          formId: existingPublished.id,
-          alreadyPublished: true,
-        },
-        { status: 200 },
-      );
-    }
-
-    // 2) Otherwise publish the user's latest form (or create one).
+    // Always publish to latest draft and regenerate slug on every click.
     const { data: latestForms, error: latestErr } = await supabase
       .from("forms")
       .select("id")
@@ -82,7 +67,7 @@ export async function POST(request) {
     if (!formId) {
       const { data: inserted, error: insertErr } = await supabase
         .from("forms")
-        .insert({ user_id: userId, title, description })
+        .insert({ user_id: userId, title, description, database_id: integration.database_id })
         .select("id")
         .single();
 
@@ -95,21 +80,9 @@ export async function POST(request) {
       }
 
       formId = inserted?.id ?? null;
-    } else {
-      const { error: updateErr } = await supabase
-        .from("forms")
-        .update({ title, description })
-        .eq("id", formId);
-      if (updateErr) {
-        console.error("[forms/publish] update draft failed", updateErr);
-        return NextResponse.json(
-          { error: "Failed to update form" },
-          { status: 500 },
-        );
-      }
     }
 
-    // 3) Generate a unique slug.
+    // Generate a unique slug every publish.
     let slug = null;
     for (let i = 0; i < 8; i++) {
       const candidate = generateSlug(10);
@@ -132,10 +105,23 @@ export async function POST(request) {
       );
     }
 
-    // 4) Publish.
+    const formConfig = {
+      logoUrl,
+      ctaLabel: ctaLabel || "Join the waitlist",
+      fields,
+    };
+
+    // Publish the form with latest config and new slug.
     const { error: publishErr } = await supabase
       .from("forms")
-      .update({ is_published: true, slug })
+      .update({
+        title,
+        description,
+        is_published: true,
+        slug,
+        database_id: integration.database_id,
+        form_config: formConfig,
+      })
       .eq("id", formId);
 
     if (publishErr) {
@@ -148,7 +134,7 @@ export async function POST(request) {
 
     const url = `${origin}/w/${encodeURIComponent(slug)}`;
     return NextResponse.json(
-      { url, slug, formId, alreadyPublished: false },
+      { url, slug, formId, republished: true },
       { status: 200 },
     );
   } catch (err) {

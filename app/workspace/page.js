@@ -7,26 +7,11 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import LogoUpload from "@/components/LogoUpload";
 import { ArrowBigRight } from "lucide-react";
-
-function mapPropertyToInputType(property) {
-  const type = property?.type;
-  switch (type) {
-    case "email":
-      return "email";
-    case "url":
-      return "url";
-    case "phone_number":
-      return "tel";
-    case "number":
-      return "number";
-    default:
-      return "text";
-  }
-}
-
-function formatLabel(name) {
-  return name.replace(/[_-]+/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
-}
+import {
+  extractSupportedFieldsFromProperties,
+  formatLabel,
+  mapPropertyToInputType,
+} from "@/lib/forms/notionFields";
 
 export const dynamic = "force-dynamic" 
 function WorkspacePageInner() {
@@ -51,6 +36,15 @@ function WorkspacePageInner() {
   const handleLogoUpload = (file) => {
     const previewUrl = URL.createObjectURL(file);
     setLogo(previewUrl);
+
+    // Persistable image format for public page rendering.
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setLogo(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   async function handlePublish() {
@@ -65,6 +59,15 @@ function WorkspacePageInner() {
         body: JSON.stringify({
           title: appName || "Your Product Name",
           description: headline || "Join the waitlist for our Product",
+          logoUrl: logo,
+          ctaLabel: "Join the waitlist",
+          fields: notionFields.map((field) => ({
+            name: field.name,
+            inputType: field.type,
+            notionType: field.notionType,
+            required: field.required,
+            placeholder: formatLabel(field.name),
+          })),
         }),
       });
 
@@ -92,7 +95,7 @@ function WorkspacePageInner() {
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
           if (isMounted) {
-            setError(json?.error ?? "Unable to load connected database, try again later.");
+            setError(json?.error ?? "Unable to load connected database.");
             setDbInfo(null);
           }
           return;
@@ -121,9 +124,11 @@ function WorkspacePageInner() {
   const notionFields = useMemo(() => {
     const props = dbInfo?.properties;
     if (!props) return [];
-    return Object.entries(props).map(([name, prop]) => ({
-      name,
-      type: mapPropertyToInputType(prop),
+    return extractSupportedFieldsFromProperties(props).map((field) => ({
+      name: field.name,
+      type: mapPropertyToInputType({ type: field.notionType }),
+      notionType: field.notionType,
+      required: field.required,
     }));
   }, [dbInfo]);
 
