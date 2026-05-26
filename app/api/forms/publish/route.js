@@ -37,7 +37,7 @@ export async function POST(request) {
 
     if (integrationErr) {
       console.error("[forms/publish] integration lookup failed", integrationErr);
-      return NextResponse.json({ error: "Failed to load integration try again later" }, { status: 500 });
+      return NextResponse.json({ error: "Failed to load integration" }, { status: 500 });
     }
     if (!integration?.database_id) {
       return NextResponse.json(
