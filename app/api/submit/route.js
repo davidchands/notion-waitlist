@@ -175,7 +175,7 @@ export async function POST(request) {
         body: createJson,
       });
       return NextResponse.json(
-        { error: "Failed to submit to Notion", details: createJson },
+        { error: "Failed to submit. Please try again." },
         { status: 502 },
       );
     }

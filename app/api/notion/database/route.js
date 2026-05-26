@@ -55,7 +55,7 @@ export async function GET() {
       status: res.status,
       body: json,
     });
-    return jsonError("Failed to fetch Notion database", 502, { details: json });
+    return jsonError("Failed to fetch Notion database", 502);
   }
 
   const properties = json?.properties ?? {};

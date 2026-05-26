@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowBigRight } from "lucide-react";
+import { getApiErrorMessage, getErrorMessage } from "@/lib/errors";
 
 export default function SubmitForm({ formId, title, description, logoUrl, ctaLabel, fields }) {
   const normalizedFields = Array.isArray(fields) ? fields : [];
@@ -34,12 +35,12 @@ export default function SubmitForm({ formId, title, description, logoUrl, ctaLab
       const json = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        throw new Error(json?.error ?? "Submission failed");
+        throw new Error(getApiErrorMessage(json, "Submission failed"));
       }
 
       setSuccess(true);
     } catch (err) {
-      setError(err?.message ?? "Submission failed");
+      setError(getErrorMessage(err, "Submission failed"));
     } finally {
       setLoading(false);
     }

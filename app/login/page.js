@@ -1,5 +1,5 @@
 'use client'
-import {useState} from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from "@/components/ui/button"
 import { Eye, EyeOff } from "lucide-react"
 import {
@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
 import { createClient } from "@/lib/supabase/client"
 import { getSiteUrl } from "@/lib/siteUrl"
+import { getErrorMessage } from "@/lib/errors"
 import { useRouter } from "next/navigation"
 
 const LoginPage = () => {
@@ -22,12 +23,18 @@ const LoginPage = () => {
     const [email, setEmail] = useState("")
     const [error, setError] = useState("")
     const [loading, setLoading] = useState(false)
-    const [resetAlert, setResetAlert] = useState("")
     const [showPassword, setShowPassword] = useState(false)
 
     const supabase = createClient()
     const router = useRouter()
-    
+
+    useEffect(() => {
+      const params = new URLSearchParams(window.location.search)
+      const urlError = params.get("error")
+      if (urlError) {
+        setError(getErrorMessage(decodeURIComponent(urlError), "Login failed."))
+      }
+    }, [])
 
     async function handleAuth(event){
         event.preventDefault()
@@ -47,7 +54,7 @@ const LoginPage = () => {
           setPassword("")
           router.push("/workspace")
         } catch (err) {
-          setError(err?.message ?? "Login failed. Please try again.")
+          setError(getErrorMessage(err, "Login failed. Please try again."))
         } finally {
           setLoading(false)
         }
@@ -68,7 +75,7 @@ const LoginPage = () => {
 
           if (oauthError) throw oauthError
         } catch (err) {
-          setError(err?.message ?? "Google sign-in failed. Please try again.")
+          setError(getErrorMessage(err, "Google sign-in failed. Please try again."))
         } finally {
           setLoading(false)
         }

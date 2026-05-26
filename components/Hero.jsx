@@ -82,9 +82,9 @@ export default function Hero() {
             </div>
   
           </div>
+
         </section>
-  
-  
+
         {/* CTA */}
         <section className="mt-24 mb-24 text-center px-6">
           <h2 className="text-3xl font-semibold">

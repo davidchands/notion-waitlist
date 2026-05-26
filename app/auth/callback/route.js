@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getErrorMessage } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/server";
 
 function safeNextPath(next, fallback = "/workspace") {
@@ -30,7 +31,7 @@ export async function GET(request) {
     return NextResponse.redirect(new URL(next, url.origin));
   } catch (err) {
     const errorMsg = encodeURIComponent(
-      err?.message ?? "Could not finish authentication.",
+      getErrorMessage(err, "Could not finish authentication."),
     );
     return NextResponse.redirect(
       new URL(`/login?error=${errorMsg}`, url.origin),

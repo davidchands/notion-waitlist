@@ -26,15 +26,14 @@ export default async function WaitlistPage({ params }) {
     .maybeSingle();
 
   if (error) {
-    // Most common cause of public "404" behavior: RLS/public select isn't configured.
     console.error("[w/[slug]] form lookup failed", error);
     return (
       <div className="bg-gray-100 min-h-screen flex items-center justify-center px-4">
         <div className="w-full max-w-lg p-6 text-center space-y-3">
-          <div className="text-lg font-bold text-gray-900">This form isn’t accessible.</div>
+          <div className="text-lg font-bold text-gray-900">This form isn’t available right now.</div>
           <div className="text-sm text-gray-600">
-            It may not be published yet, or the Supabase RLS policy for public reads
-            may not be applied. Re-check the `supabase-schema.sql` for the `forms public select published` policy.
+            Please try again in a few minutes. If you own this form, make sure it is
+            published and your database permissions are configured correctly.
           </div>
         </div>
       </div>

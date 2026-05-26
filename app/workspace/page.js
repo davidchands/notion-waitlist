@@ -12,6 +12,7 @@ import {
   formatLabel,
   mapPropertyToInputType,
 } from "@/lib/forms/notionFields";
+import { getApiErrorMessage, getErrorMessage } from "@/lib/errors";
 
 export const dynamic = "force-dynamic" 
 function WorkspacePageInner() {
@@ -73,13 +74,13 @@ function WorkspacePageInner() {
 
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(json?.error ?? "Failed to publish form");
+        throw new Error(getApiErrorMessage(json, "Failed to publish form"));
       }
 
       setPublishUrl(json?.url ?? "");
       setCopied(false);
     } catch (e) {
-      setPublishError(e?.message ?? "Failed to publish form");
+      setPublishError(getErrorMessage(e, "Failed to publish form"));
     } finally {
       setPublishing(false);
     }
@@ -95,7 +96,9 @@ function WorkspacePageInner() {
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
           if (isMounted) {
-            setError(json?.error ?? "Unable to load connected database.");
+            setError(
+              getApiErrorMessage(json, "Unable to load connected database."),
+            );
             setDbInfo(null);
           }
           return;

@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { createClient } from '@/lib/supabase/client'
 import { getSiteUrl } from '@/lib/siteUrl'
+import { getErrorMessage } from '@/lib/errors'
 import { useRouter } from 'next/navigation'
 
 const SignupPage = () => {
@@ -51,7 +52,7 @@ const SignupPage = () => {
         setEmail("")
         setPassword("")
       } catch (err) {
-        setError(err?.message ?? "Signup failed. Please try again.")
+        setError(getErrorMessage(err, "Signup failed. Please try again."))
       } finally {
         setLoading(false)
       }
@@ -73,7 +74,7 @@ const SignupPage = () => {
 
         if (oauthError) throw oauthError
       } catch (err) {
-        setError(err?.message ?? "Google sign-in failed. Please try again.")
+        setError(getErrorMessage(err, "Google sign-in failed. Please try again."))
       } finally {
         setLoading(false)
       }
