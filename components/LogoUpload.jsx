@@ -1,27 +1,30 @@
-'use client'
+"use client";
 
-import { useCallback, useState } from 'react'
-import { useDropzone } from 'react-dropzone'
+import { useCallback, useState } from "react";
+import { useDropzone } from "react-dropzone";
 
 export default function LogoUpload({ onUpload }) {
-  const [preview, setPreview] = useState(null)
+  const [preview, setPreview] = useState(null);
 
-  const onDrop = useCallback((acceptedFiles) => {
-    const file = acceptedFiles[0]
+  const onDrop = useCallback(
+    (acceptedFiles) => {
+      const file = acceptedFiles[0];
 
-    if (!file) return
+      if (!file) return;
 
-    const previewUrl = URL.createObjectURL(file)
-    setPreview(previewUrl)
+      const previewUrl = URL.createObjectURL(file);
+      setPreview(previewUrl);
 
-    onUpload(file) // send file to parent
-  }, [onUpload])
+      onUpload(file); // send file to parent
+    },
+    [onUpload],
+  );
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
-    accept: { 'image/*': [] },
-    maxFiles: 1
-  })
+    accept: { "image/*": [] },
+    maxFiles: 1,
+  });
 
   return preview ? (
     <div className="text-center">
@@ -35,9 +38,9 @@ export default function LogoUpload({ onUpload }) {
       <input {...getInputProps()} />
       <p>
         {isDragActive
-          ? 'Drop your logo here...'
-          : 'Drag & drop your logo, or click to upload'}
+          ? "Drop your logo here..."
+          : "Drag & drop your logo, or click to upload"}
       </p>
     </div>
-  )
+  );
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -124,7 +125,9 @@ export async function GET(request) {
       });
       notionError = "Please select a database to continue";
     } else {
-      const results = Array.isArray(searchJson?.results) ? searchJson.results : [];
+      const results = Array.isArray(searchJson?.results)
+        ? searchJson.results
+        : [];
       const databases = results.filter((r) => r.object === "database");
       if (databases.length === 1) {
         databaseId = databases[0]?.id ?? null;
@@ -134,7 +137,17 @@ export async function GET(request) {
     }
 
     // 6) Upsert integration (one token per user).
-    const { error: upsertError } = await supabase
+    // Use the admin client so this write succeeds even if the session cookie
+    // is absent on the callback request (some browsers drop cookies on redirect).
+    let adminClient;
+    try {
+      adminClient = createAdminClient();
+    } catch {
+      // If service role key is not set, fall back to the user-scoped client.
+      adminClient = supabase;
+    }
+
+    const { error: upsertError } = await adminClient
       .from("integrations")
       .upsert(
         {
@@ -143,10 +156,9 @@ export async function GET(request) {
           access_token: accessToken,
           workspace_id: workspaceId,
           database_id: databaseId,
+          updated_at: new Date().toISOString(),
         },
-        {
-          onConflict: "user_id,provider",
-        },
+        { onConflict: "user_id,provider" },
       );
 
     if (upsertError) {
@@ -156,7 +168,10 @@ export async function GET(request) {
 
     // 7) Redirect back to workspace.
     const redirectUrl = notionError
-      ? new URL(`/workspace?notion_error=${encodeURIComponent(notionError)}`, url.origin)
+      ? new URL(
+          `/workspace?notion_error=${encodeURIComponent(notionError)}`,
+          url.origin,
+        )
       : new URL("/workspace", url.origin);
 
     const res = NextResponse.redirect(redirectUrl);
@@ -173,4 +188,3 @@ export async function GET(request) {
     return jsonError("Unexpected error completing Notion OAuth", 500);
   }
 }
-

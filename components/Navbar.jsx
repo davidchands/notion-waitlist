@@ -89,7 +89,8 @@ const Navbar = () => {
             href="/"
             className="text-3xl font-bold glow-text text-[#133d04] cursor-pointer flex gap-3 items-center px-5"
           >
-            <FileSpreadsheet size={28}/> <span className="hidden lg:block">WaitlistForm</span>
+            <FileSpreadsheet size={28} />{" "}
+            <span className="hidden lg:block">WaitlistForm</span>
           </Link>
 
           {/* Desktop Nav */}
@@ -125,9 +126,7 @@ const Navbar = () => {
             {!loading && !user && (
               <>
                 <Link href={"/login"}>
-                  <button className="btn btn-ghost rounded-2xl">
-                    Log In
-                  </button>
+                  <button className="btn btn-ghost rounded-2xl">Log In</button>
                 </Link>
 
                 <Link href={"/signup"}>

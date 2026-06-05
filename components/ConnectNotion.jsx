@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 
 export default function ConnectNotion() {
-
   const [loading, setLoading] = useState(false);
 
   function handleClick() {
@@ -17,7 +16,7 @@ export default function ConnectNotion() {
   return (
     <Button
       type="button"
-      className={'font-semibold p-6 rounded-xl cursor-pointer'}
+      className={"font-semibold p-6 rounded-xl cursor-pointer"}
       onClick={handleClick}
       disabled={loading}
     >
@@ -26,9 +25,9 @@ export default function ConnectNotion() {
           <Spinner size={18} />
           Connecting…
         </>
-      ) : 
-      <>Connect Notion</>}
+      ) : (
+        <>Connect Notion</>
+      )}
     </Button>
   );
 }
-

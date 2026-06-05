@@ -1,3 +1,51 @@
+-- ============================================================
+-- Integrations table  (stores per-user Notion OAuth tokens)
+-- ============================================================
+create table if not exists public.integrations (
+  id           uuid        primary key default gen_random_uuid(),
+  user_id      uuid        not null references auth.users(id) on delete cascade,
+  provider     text        not null default 'notion',
+  access_token text        not null,
+  workspace_id text,
+  database_id  text,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  unique (user_id, provider)
+);
+
+create index if not exists integrations_user_id_idx on public.integrations(user_id);
+
+-- Add updated_at column if upgrading an existing table.
+alter table public.integrations add column if not exists updated_at timestamptz not null default now();
+
+alter table public.integrations enable row level security;
+
+-- Creators can read/write their own integration row.
+drop policy if exists "integrations owner select" on public.integrations;
+create policy "integrations owner select"
+on public.integrations for select to authenticated
+using (auth.uid() = user_id);
+
+drop policy if exists "integrations owner insert" on public.integrations;
+create policy "integrations owner insert"
+on public.integrations for insert to authenticated
+with check (auth.uid() = user_id);
+
+drop policy if exists "integrations owner update" on public.integrations;
+create policy "integrations owner update"
+on public.integrations for update to authenticated
+using (auth.uid() = user_id)
+with check (auth.uid() = user_id);
+
+drop policy if exists "integrations owner delete" on public.integrations;
+create policy "integrations owner delete"
+on public.integrations for delete to authenticated
+using (auth.uid() = user_id);
+
+-- NOTE: The service-role key used by the submit API bypasses ALL RLS
+-- automatically, so no extra policy is needed for public form submissions.
+
+-- ============================================================
 -- Forms table
 create table if not exists public.forms (
   id uuid primary key default gen_random_uuid(),

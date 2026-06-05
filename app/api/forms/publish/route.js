@@ -24,7 +24,10 @@ export async function POST(request) {
     }
 
     if (!title) {
-      return NextResponse.json({ error: "Form title is required" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Form title is required" },
+        { status: 400 },
+      );
     }
 
     // Load connected Notion integration so this published form remains tied to one DB.
@@ -36,8 +39,14 @@ export async function POST(request) {
       .maybeSingle();
 
     if (integrationErr) {
-      console.error("[forms/publish] integration lookup failed", integrationErr);
-      return NextResponse.json({ error: "Failed to load integration" }, { status: 500 });
+      console.error(
+        "[forms/publish] integration lookup failed",
+        integrationErr,
+      );
+      return NextResponse.json(
+        { error: "Failed to load integration" },
+        { status: 500 },
+      );
     }
     if (!integration?.database_id) {
       return NextResponse.json(
@@ -67,7 +76,12 @@ export async function POST(request) {
     if (!formId) {
       const { data: inserted, error: insertErr } = await supabase
         .from("forms")
-        .insert({ user_id: userId, title, description, database_id: integration.database_id })
+        .insert({
+          user_id: userId,
+          title,
+          description,
+          database_id: integration.database_id,
+        })
         .select("id")
         .single();
 
@@ -145,4 +159,3 @@ export async function POST(request) {
     );
   }
 }
-

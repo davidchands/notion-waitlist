@@ -14,7 +14,7 @@ import {
 } from "@/lib/forms/notionFields";
 import { getApiErrorMessage, getErrorMessage } from "@/lib/errors";
 
-export const dynamic = "force-dynamic" 
+export const dynamic = "force-dynamic";
 function WorkspacePageInner() {
   const searchParams = useSearchParams();
   const notionErrorParam = searchParams.get("notion_error");
@@ -151,7 +151,8 @@ function WorkspacePageInner() {
             disabled={publishing}
             onClick={handlePublish}
           >
-            {publishing ? "Publishing..." : "Publish & Share Link"} <ArrowBigRight />
+            {publishing ? "Publishing..." : "Publish & Share Link"}{" "}
+            <ArrowBigRight />
           </Button>
 
           {publishUrl && (
@@ -176,7 +177,9 @@ function WorkspacePageInner() {
                     await navigator.clipboard.writeText(publishUrl);
                     setCopied(true);
                   } catch {
-                    setPublishError("Could not copy link. Please copy it manually.");
+                    setPublishError(
+                      "Could not copy link. Please copy it manually.",
+                    );
                   }
                 }}
               >
@@ -223,15 +226,15 @@ function WorkspacePageInner() {
               {/* App Name */}
               <div className="flex items-center justify-between gap-4 ">
                 <hr className="w-25 "></hr>
-              <div
-                ref={appNameRef}
-                contentEditable
-                suppressContentEditableWarning
-                onBlur={(e) => setAppName(e.currentTarget.textContent)}
-                className="text-lg py-2 font-semibold focus:outline-none text-center text-[#939492]"
-              >
-                {!appName ? "Your Product Name" : appName}
-              </div>
+                <div
+                  ref={appNameRef}
+                  contentEditable
+                  suppressContentEditableWarning
+                  onBlur={(e) => setAppName(e.currentTarget.textContent)}
+                  className="text-lg py-2 font-semibold focus:outline-none text-center text-[#939492]"
+                >
+                  {!appName ? "Your Product Name" : appName}
+                </div>
                 <hr className="w-25"></hr>
               </div>
               {/* Headline */}
@@ -242,9 +245,7 @@ function WorkspacePageInner() {
                 onBlur={(e) => setHeadline(e.currentTarget.textContent)}
                 className="text-xl text-gray-700 p-3 font-bold text-center leading-8 mb-3"
               >
-                {!headline
-                  ? "Join the waitlist for our Product"
-                  : headline}
+                {!headline ? "Join the waitlist for our Product" : headline}
               </div>
             </div>
 

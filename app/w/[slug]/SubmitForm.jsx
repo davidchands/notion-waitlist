@@ -6,7 +6,14 @@ import { Button } from "@/components/ui/button";
 import { ArrowBigRight } from "lucide-react";
 import { getApiErrorMessage, getErrorMessage } from "@/lib/errors";
 
-export default function SubmitForm({ formId, title, description, logoUrl, ctaLabel, fields }) {
+export default function SubmitForm({
+  formId,
+  title,
+  description,
+  logoUrl,
+  ctaLabel,
+  fields,
+}) {
   const normalizedFields = Array.isArray(fields) ? fields : [];
   const [values, setValues] = useState(() => {
     const initial = {};
@@ -52,7 +59,11 @@ export default function SubmitForm({ formId, title, description, logoUrl, ctaLab
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="flex flex-col items-center space-y-4">
             {logoUrl ? (
-              <img src={logoUrl} alt="Form logo" className="mx-auto h-40 object-contain" />
+              <img
+                src={logoUrl}
+                alt="Form logo"
+                className="mx-auto h-40 object-contain"
+              />
             ) : null}
             <div className="flex items-center justify-between gap-4">
               <hr className="w-25" />
@@ -69,21 +80,21 @@ export default function SubmitForm({ formId, title, description, logoUrl, ctaLab
           <div className="flex flex-col space-y-4">
             {normalizedFields.map((field) => (
               <div key={field.name} className="flex flex-col">
-              <input
-                id={field.name}
-                name={field.name}
-                type={field.inputType || "text"}
-                required={Boolean(field.required)}
-                value={values[field.name] ?? ""}
-                onChange={(e) =>
-                  setValues((prev) => ({
-                    ...prev,
-                    [field.name]: e.target.value,
-                  }))
-                }
-                placeholder={field.placeholder || field.name}
-                className="w-full px-3 py-2 border rounded-md bg-black/5 focus:outline-none focus:ring-1 focus:ring-primary"
-              />
+                <input
+                  id={field.name}
+                  name={field.name}
+                  type={field.inputType || "text"}
+                  required={Boolean(field.required)}
+                  value={values[field.name] ?? ""}
+                  onChange={(e) =>
+                    setValues((prev) => ({
+                      ...prev,
+                      [field.name]: e.target.value,
+                    }))
+                  }
+                  placeholder={field.placeholder || field.name}
+                  className="w-full px-3 py-2 border rounded-md bg-black/5 focus:outline-none focus:ring-1 focus:ring-primary"
+                />
               </div>
             ))}
             {normalizedFields.length === 0 && (
@@ -104,7 +115,8 @@ export default function SubmitForm({ formId, title, description, logoUrl, ctaLab
             type="submit"
             disabled={loading}
           >
-            {loading ? "Submitting..." : ctaLabel || "Join waitlist"} <ArrowBigRight />
+            {loading ? "Submitting..." : ctaLabel || "Join waitlist"}{" "}
+            <ArrowBigRight />
           </Button>
 
           <p className="text-xs uppercase tracking-wide text-gray-400 text-center mt-5">
@@ -124,4 +136,3 @@ export default function SubmitForm({ formId, title, description, logoUrl, ctaLab
     </Card>
   );
 }
-

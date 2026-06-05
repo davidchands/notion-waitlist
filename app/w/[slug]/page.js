@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import SubmitForm from "./SubmitForm";
 import { extractSupportedFieldsFromProperties } from "@/lib/forms/notionFields";
 
@@ -16,6 +17,8 @@ export default async function WaitlistPage({ params }) {
     );
   }
 
+  // Regular client is fine here — the "forms public select published" RLS
+  // policy already allows anonymous reads of published forms.
   const supabase = await createClient();
 
   const { data: form, error } = await supabase
@@ -30,10 +33,11 @@ export default async function WaitlistPage({ params }) {
     return (
       <div className="bg-gray-100 min-h-screen flex items-center justify-center px-4">
         <div className="w-full max-w-lg p-6 text-center space-y-3">
-          <div className="text-lg font-bold text-gray-900">This form isn’t available right now.</div>
+          <div className="text-lg font-bold text-gray-900">
+            This form isn't available right now.
+          </div>
           <div className="text-sm text-gray-600">
-            Please try again in a few minutes. If you own this form, make sure it is
-            published and your database permissions are configured correctly.
+            Please try again in a few minutes.
           </div>
         </div>
       </div>
@@ -46,25 +50,23 @@ export default async function WaitlistPage({ params }) {
         <div className="w-full max-w-lg p-6 text-center space-y-3">
           <div className="text-lg font-bold text-gray-900">Form not found.</div>
           <div className="text-sm text-gray-600">
-            The slug may be incorrect, or the form might not be published (`is_published = true`).
+            This link may be incorrect or the form is no longer published.
           </div>
         </div>
       </div>
     );
   }
 
-  let publicFields = Array.isArray(form?.form_config?.fields)
-    ? form.form_config.fields
-    : [];
-
-  // Fallback: if stored config is missing/empty, derive fields from live Notion schema.
-  if (publicFields.length === 0) {
-    const { data: integration } = await supabase
+  // Always load live fields from Notion using the admin client (bypasses RLS)
+  // so the form reflects the current database schema without republishing.
+  let publicFields = [];
+  try {
+    const admin = createAdminClient();
+    const { data: integration } = await admin
       .from("integrations")
       .select("access_token, database_id")
       .eq("user_id", form.user_id)
       .eq("provider", "notion")
-      .eq("database_id", form.database_id)
       .maybeSingle();
 
     if (integration?.access_token && integration?.database_id) {
@@ -82,6 +84,12 @@ export default async function WaitlistPage({ params }) {
         publicFields = extractSupportedFieldsFromProperties(notionJson.properties);
       }
     }
+  } catch (err) {
+    console.error("[w/[slug]] failed to load live Notion fields", err.message);
+    // Fall back to stored fields so the form can still render.
+    publicFields = Array.isArray(form?.form_config?.fields)
+      ? form.form_config.fields
+      : [];
   }
 
   return (
@@ -97,4 +105,3 @@ export default async function WaitlistPage({ params }) {
     </div>
   );
 }
-

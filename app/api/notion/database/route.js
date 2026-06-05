@@ -26,7 +26,10 @@ export async function GET() {
     .maybeSingle();
 
   if (integrationError) {
-    console.error("[notion-database] Integration lookup failed", integrationError);
+    console.error(
+      "[notion-database] Integration lookup failed",
+      integrationError,
+    );
     return jsonError("Failed to load integration", 500);
   }
 
@@ -71,4 +74,3 @@ export async function GET() {
     { status: 200 },
   );
 }
-
