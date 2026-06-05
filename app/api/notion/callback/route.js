@@ -87,14 +87,24 @@ export async function GET(request) {
     }
 
     // 4) Get current Supabase user.
+    // The session cookie might be absent after the cross-domain redirect on some
+    // browsers, so we fall back to the user ID stored in `notion_oauth_user`
+    // which was set by /api/notion/auth immediately before the OAuth redirect.
     const supabase = await createClient();
-    const { data: userData, error: userError } = await supabase.auth.getUser();
-    if (userError) {
-      console.error("[notion-callback] Supabase getUser failed", userError);
-      return jsonError("Not authenticated", 401);
+    const { data: userData } = await supabase.auth.getUser();
+    let userId = userData?.user?.id ?? null;
+
+    if (!userId) {
+      userId = request.cookies.get("notion_oauth_user")?.value ?? null;
+      if (userId) {
+        console.log("[notion-callback] session cookie absent; using notion_oauth_user cookie for user", userId);
+      }
     }
-    const userId = userData?.user?.id;
-    if (!userId) return jsonError("Not authenticated", 401);
+
+    if (!userId) {
+      console.error("[notion-callback] Could not identify user — session and fallback cookie both missing");
+      return jsonError("Not authenticated. Please log in and reconnect Notion.", 401);
+    }
 
     // 5) Attempt to determine the connected database.
     // Notion OAuth does not directly return database_id; instead we infer it by listing
@@ -174,14 +184,17 @@ export async function GET(request) {
         )
       : new URL("/workspace", url.origin);
 
-    const res = NextResponse.redirect(redirectUrl);
-    res.cookies.set("notion_oauth_state", "", {
+    const clearCookieOptions = {
       httpOnly: true,
       secure: origin.startsWith("https://"),
       sameSite: "lax",
       path: "/",
       maxAge: 0,
-    });
+    };
+
+    const res = NextResponse.redirect(redirectUrl);
+    res.cookies.set("notion_oauth_state", "", clearCookieOptions);
+    res.cookies.set("notion_oauth_user", "", clearCookieOptions);
     return res;
   } catch (err) {
     console.error("[notion-callback] Unexpected error", err);

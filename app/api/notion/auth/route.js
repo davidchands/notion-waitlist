@@ -39,14 +39,19 @@ export async function GET(request) {
     authorizeUrl.searchParams.set("redirect_uri", redirectUri);
     authorizeUrl.searchParams.set("state", state);
 
-    const res = NextResponse.redirect(authorizeUrl.toString());
-    res.cookies.set("notion_oauth_state", state, {
+    const cookieOptions = {
       httpOnly: true,
       secure: origin.startsWith("https://"),
       sameSite: "lax",
       path: "/",
       maxAge: 10 * 60, // 10 minutes
-    });
+    };
+
+    const res = NextResponse.redirect(authorizeUrl.toString());
+    res.cookies.set("notion_oauth_state", state, cookieOptions);
+    // Store the initiating user's ID so the callback can identify the user
+    // even if the Supabase session cookie is dropped during the OAuth redirect.
+    res.cookies.set("notion_oauth_user", userId, cookieOptions);
     return res;
   } catch (err) {
     console.error("[notion-auth] Unexpected error", err);
