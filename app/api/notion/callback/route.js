@@ -5,21 +5,56 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function jsonError(message, status = 400, extra = {}) {
-  return NextResponse.json({ error: message, ...extra }, { status });
+// User-facing failures redirect back to the connect screen with a friendly
+// message instead of showing a raw JSON error page. The OAuth cookies are
+// always cleared here since the flow is over (success or failure).
+function redirectWithError(origin, message) {
+  const redirectUrl = new URL(
+    `/workspace/connect?notion_error=${encodeURIComponent(message)}`,
+    origin,
+  );
+  const clearCookieOptions = {
+    httpOnly: true,
+    secure: origin.startsWith("https://"),
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  };
+  const res = NextResponse.redirect(redirectUrl);
+  res.cookies.set("notion_oauth_state", "", clearCookieOptions);
+  res.cookies.set("notion_oauth_user", "", clearCookieOptions);
+  return res;
 }
 
 export async function GET(request) {
   const url = new URL(request.url);
+  const origin = url.origin;
 
   try {
+    // 0) Notion sends `error=access_denied` (no code) if the user declines
+    // or cancels the consent screen.
+    const oauthError = url.searchParams.get("error");
+    if (oauthError) {
+      console.error("[notion-callback] Notion returned an OAuth error", {
+        oauthError,
+      });
+      const message =
+        oauthError === "access_denied"
+          ? "You'll need to approve access to connect your Notion workspace. Please try again and select a page or database to share."
+          : "Notion couldn't complete the connection. Please try again.";
+      return redirectWithError(origin, message);
+    }
+
     // 1) Extract code from Notion redirect.
     const code = url.searchParams.get("code");
     if (!code) {
       console.error("[notion-callback] Missing code", {
         query: Object.fromEntries(url.searchParams.entries()),
       });
-      return jsonError("Missing OAuth code", 400);
+      return redirectWithError(
+        origin,
+        "Notion didn't return an authorization code. Please try connecting again.",
+      );
     }
 
     // 1b) Validate state (CSRF protection).
@@ -30,19 +65,24 @@ export async function GET(request) {
         returnedState,
         hasExpectedState: !!expectedState,
       });
-      return jsonError("Invalid OAuth state", 400);
+      return redirectWithError(
+        origin,
+        "Your Notion connection attempt expired or is no longer valid. Please try connecting again.",
+      );
     }
 
     const clientId = process.env.NOTION_CLIENT_ID;
     const clientSecret = process.env.NOTION_CLIENT_SECRET;
-    const origin = url.origin;
 
     if (!clientId || !clientSecret) {
       console.error("[notion-callback] Missing env vars", {
         hasClientId: !!clientId,
         hasClientSecret: !!clientSecret,
       });
-      return jsonError("Server misconfigured for Notion OAuth", 500);
+      return redirectWithError(
+        origin,
+        "Notion connection is temporarily unavailable. Please try again shortly.",
+      );
     }
 
     const redirectUri = `${origin}/api/notion/callback`;
@@ -71,9 +111,10 @@ export async function GET(request) {
         status: tokenRes.status,
         body: tokenJson,
       });
-      return jsonError("Notion token exchange failed", 502, {
-        details: tokenJson,
-      });
+      return redirectWithError(
+        origin,
+        "Notion couldn't verify your authorization. Please try connecting again.",
+      );
     }
 
     // 3) Extract token + workspace id (if present in response).
@@ -83,7 +124,10 @@ export async function GET(request) {
 
     if (!accessToken) {
       console.error("[notion-callback] Missing access_token", tokenJson);
-      return jsonError("Notion did not return an access token", 502);
+      return redirectWithError(
+        origin,
+        "Notion didn't return access for your workspace. Please try connecting again.",
+      );
     }
 
     // 4) Get current Supabase user.
@@ -103,7 +147,23 @@ export async function GET(request) {
 
     if (!userId) {
       console.error("[notion-callback] Could not identify user — session and fallback cookie both missing");
-      return jsonError("Not authenticated. Please log in and reconnect Notion.", 401);
+      const loginUrl = new URL(
+        `/login?error=${encodeURIComponent(
+          "Your session expired during the Notion connection. Please log in and try again.",
+        )}`,
+        origin,
+      );
+      const clearCookieOptions = {
+        httpOnly: true,
+        secure: origin.startsWith("https://"),
+        sameSite: "lax",
+        path: "/",
+        maxAge: 0,
+      };
+      const res = NextResponse.redirect(loginUrl);
+      res.cookies.set("notion_oauth_state", "", clearCookieOptions);
+      res.cookies.set("notion_oauth_user", "", clearCookieOptions);
+      return res;
     }
 
     // 5) Attempt to determine the connected database.
@@ -173,7 +233,10 @@ export async function GET(request) {
 
     if (upsertError) {
       console.error("[notion-callback] Failed saving integration", upsertError);
-      return jsonError("Failed saving Notion token", 500);
+      return redirectWithError(
+        origin,
+        "We couldn't save your Notion connection. Please try again.",
+      );
     }
 
     // 7) Redirect back to workspace.
@@ -198,6 +261,9 @@ export async function GET(request) {
     return res;
   } catch (err) {
     console.error("[notion-callback] Unexpected error", err);
-    return jsonError("Unexpected error completing Notion OAuth", 500);
+    return redirectWithError(
+      origin,
+      "Something went wrong completing the Notion connection. Please try again.",
+    );
   }
 }

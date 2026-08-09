@@ -44,7 +44,10 @@ export async function GET(request) {
       secure: origin.startsWith("https://"),
       sameSite: "lax",
       path: "/",
-      maxAge: 10 * 60, // 10 minutes
+      // Generous window: first-time users often need to log into Notion
+      // itself (sometimes via a magic-link email) before they ever reach
+      // the consent screen, which can easily take longer than a few minutes.
+      maxAge: 30 * 60, // 30 minutes
     };
 
     const res = NextResponse.redirect(authorizeUrl.toString());
