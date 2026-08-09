@@ -1,12 +1,12 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import ConnectNotion from "@/components/ConnectNotion";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import LogoUpload from "@/components/LogoUpload";
-import { ArrowBigRight } from "lucide-react";
+import { ArrowBigRight, Database } from "lucide-react";
 import {
   extractSupportedFieldsFromProperties,
   formatLabel,
@@ -15,13 +15,22 @@ import {
 import { getApiErrorMessage, getErrorMessage } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
+const SELECT_DATABASE_MESSAGE = "Please select a database to continue";
+
 function WorkspacePageInner() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const notionErrorParam = searchParams.get("notion_error");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(notionErrorParam ?? "");
   const [dbInfo, setDbInfo] = useState(null);
+
+  useEffect(() => {
+    if (notionErrorParam === SELECT_DATABASE_MESSAGE) {
+      router.replace("/workspace/select-database");
+    }
+  }, [notionErrorParam, router]);
 
   const [logo, setLogo] = useState("");
   const [appName, setAppName] = useState("");
@@ -95,10 +104,16 @@ function WorkspacePageInner() {
         const res = await fetch("/api/notion/database");
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
+          const message = getApiErrorMessage(
+            json,
+            "Unable to load connected database.",
+          );
+          if (message === SELECT_DATABASE_MESSAGE) {
+            router.replace("/workspace/select-database");
+            return;
+          }
           if (isMounted) {
-            setError(
-              getApiErrorMessage(json, "Unable to load connected database."),
-            );
+            setError(message);
             setDbInfo(null);
           }
           return;
@@ -122,7 +137,7 @@ function WorkspacePageInner() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [router]);
 
   const notionFields = useMemo(() => {
     const props = dbInfo?.properties;
@@ -136,7 +151,19 @@ function WorkspacePageInner() {
   }, [dbInfo]);
 
   return (
-    <div className="bg-gray-100 min-h-screen flex flex-col items-center justify-center px-4">
+    <div className="bg-gray-100 min-h-screen flex flex-col items-center justify-center px-4 py-12">
+      {!loading && dbInfo && (
+        <div className="w-full max-w-lg space-y-1 mb-6 text-center">
+          <h1 className="text-2xl font-bold text-[#133d04]">
+            Design your form
+          </h1>
+          <div className="inline-flex items-center gap-1.5 text-xs text-gray-500 bg-white border rounded-full px-3 py-1">
+            <Database size={12} className="text-primary" />
+            Connected to &ldquo;{dbInfo.title}&rdquo;
+          </div>
+        </div>
+      )}
+
       {!loading && dbInfo && (
         <div className="w-full max-w-lg space-y-4 mb-6">
           {publishError && (
@@ -219,6 +246,9 @@ function WorkspacePageInner() {
 
         {!loading && dbInfo && (
           <div className="space-y-6">
+            <div className="text-center text-xs font-semibold uppercase tracking-wide text-gray-400">
+              Live preview
+            </div>
             {/* Top section: Logo + editable App Name + Headline */}
             <div className="flex flex-col items-center space-y-4">
               <LogoUpload onUpload={handleLogoUpload} />
@@ -252,7 +282,16 @@ function WorkspacePageInner() {
             {/* Form fields stacked top-to-bottom */}
             <div className="flex flex-col space-y-4">
               {notionFields.map((field) => (
-                <div key={field.name} className="flex flex-col">
+                <div key={field.name} className="flex flex-col gap-1">
+                  <label
+                    htmlFor={field.name}
+                    className="text-xs font-medium text-gray-500"
+                  >
+                    {formatLabel(field.name)}
+                    {field.required && (
+                      <span className="text-red-400"> *</span>
+                    )}
+                  </label>
                   <input
                     id={field.name}
                     type={field.type}

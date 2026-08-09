@@ -1,6 +1,7 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "components/Navbar";
+import Footer from "components/Footer";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,8 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: "Waitlist Form",
-  description: "Generate a waitlist form in seconds"
+  title: "WaitlistForm: Turn your Notion database into a waitlist form",
+  description:
+    "Connect your Notion workspace, pick a database, and publish a shareable waitlist form in minutes. Every submission lands in Notion automatically.",
 }
 
 export default function RootLayout({ children }) {
@@ -25,6 +27,7 @@ export default function RootLayout({ children }) {
       >
         <Navbar/>
         {children}
+        <Footer />
       </body>
     </html>
   );

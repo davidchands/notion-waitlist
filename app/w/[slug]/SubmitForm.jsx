@@ -79,7 +79,11 @@ export default function SubmitForm({
 
           <div className="flex flex-col space-y-4">
             {normalizedFields.map((field) => (
-              <div key={field.name} className="flex flex-col">
+              <div key={field.name} className="flex flex-col gap-1">
+                <label htmlFor={field.name} className="text-xs font-medium text-gray-500">
+                  {field.placeholder || field.name}
+                  {field.required && <span className="text-red-400"> *</span>}
+                </label>
                 <input
                   id={field.name}
                   name={field.name}
@@ -126,11 +130,16 @@ export default function SubmitForm({
       )}
 
       {success && (
-        <div className="space-y-3 text-center">
-          <div className="text-lg font-bold text-gray-900">
-            You&apos;re on the waitlist 🎉
+        <div className="space-y-3 text-center py-6">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-2xl">
+            🎉
           </div>
-          <div className="text-sm text-gray-600">Thanks for joining!</div>
+          <div className="text-lg font-bold text-gray-900">
+            You&apos;re on the waitlist!
+          </div>
+          <div className="text-sm text-gray-600">
+            Thanks for joining {title ? `the ${title} waitlist` : "the waitlist"}. We&apos;ll be in touch.
+          </div>
         </div>
       )}
     </Card>

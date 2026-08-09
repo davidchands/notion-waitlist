@@ -5,9 +5,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 const navlinks = [
-  { href: "#features", label: "Features" },
-  { href: "#pricing", label: "Pricing" },
-  { href: "#help", label: "Help" },
+  { href: "/#features", label: "Features" },
+  { href: "/#how-it-works", label: "How it works" },
+  { href: "/#pricing", label: "Pricing" },
+  { href: "/#faq", label: "FAQ" },
 ];
 const Navbar = () => {
   const [isNavOpen, setIsNavOpen] = useState(false);
@@ -96,13 +97,13 @@ const Navbar = () => {
           {/* Desktop Nav */}
           <div className="hidden md:flex items-center">
             {navlinks.map((link, index) => (
-              <a
+              <Link
                 href={link.href}
                 key={index}
-                className="text-gray-500 px-10 hover:text-gray-800 cursor-pointer"
+                className="text-gray-500 px-6 text-sm font-medium hover:text-gray-800 cursor-pointer"
               >
                 {link.label}
-              </a>
+              </Link>
             ))}
             {!loading && user && notionReady === true && (
               <Link
@@ -178,14 +179,14 @@ const Navbar = () => {
         <div className="md:hidden animate-fade-in">
           <div className="container mx-auto px-6 py-6 flex flex-col gap-4 text-center">
             {navlinks.map((link, index) => (
-              <a
+              <Link
                 href={link.href}
                 key={index}
                 onClick={() => setIsNavOpen(false)}
                 className="text-gray-500 px-10 text-lg hover:text-gray-800 cursor-pointer"
               >
                 {link.label}
-              </a>
+              </Link>
             ))}
             {user && notionReady === true && (
               <Link
